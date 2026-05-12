@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أكاديمية وليد الغريب - نظام المزامنة الذكي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --card-dark: #0f172a;
+            --neon-blue: #38bdf8;
+            --neon-gold: #f59e0b;
+            --neon-red: #ef4444;
+            --glow: 0 0 15px rgba(56, 189, 248, 0.3);
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body, html { margin: 0; padding: 0; background: var(--bg-dark); color: #fff; overflow-x: hidden; }
+
+        .auth-screen { width: 100vw; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .auth-container {
+            width: 100%; max-width: 450px; background: var(--card-dark);
+            padding: 35px; border-radius: 20px; border: 1px solid #1e293b;
+            box-shadow: var(--glow); text-align: center;
+        }
+
+        .main-header { padding: 20px; text-align: center; background: #0f172a; border-bottom: 2px solid var(--neon-blue); }
+        .platform-layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 280px; background: #020617; border-left: 1px solid #1e293b; padding: 20px; flex-shrink: 0; }
+        .content-area { flex-grow: 1; padding: 30px; }
+
+        .nav-button {
+            width: 100%; padding: 14px; margin-bottom: 12px; border: 1px solid transparent;
+            background: #1e293b; color: #94a3b8; border-radius: 12px; cursor: pointer;
+            text-align: right; display: flex; align-items: center; gap: 12px; transition: 0.3s;
+        }
+        .nav-button:hover { background: #334155; color: #fff; }
+        .nav-button.active { border-color: var(--neon-blue); color: #fff; background: rgba(56, 189, 248, 0.1); }
+
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #334155; background: #020617; color: #fff; }
+        .btn-action { background: var(--neon-blue); color: #000; font-weight: bold; padding: 14px; border: none; border-radius: 10px; cursor: pointer; width: 100%; margin-top: 10px; }
+
+        .content-card {
+            background: #1e293b; padding: 20px; border-radius: 15px; border-bottom: 4px solid var(--neon-blue);
+            transition: 0.3s; position: relative; margin-bottom: 15px;
+        }
+        .content-card:hover { transform: translateY(-5px); box-shadow: var(--glow); }
+        
+        .table-wrapper { overflow-x: auto; background: var(--card-dark); border-radius: 15px; margin-top: 20px; border: 1px solid #1e293b; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 15px; text-align: center; border-bottom: 1px solid #1e293b; font-size: 0.85rem; }
+        th { background: var(--neon-blue); color: #000; }
+        
+        .hidden { display: none !important; }
+        .delete-btn { color: var(--neon-red); cursor: pointer; font-size: 0.8rem; margin-top: 10px; display: block; font-weight: bold;}
+        
+        .code-display { font-family: monospace; color: var(--neon-gold); font-weight: bold; background: #000; padding: 5px; border-radius: 4px; font-size: 1.1rem; }
+        .action-icons { display: flex; gap: 15px; justify-content: center; margin-top: 10px; font-size: 1.2rem; }
+        .action-icons i { cursor: pointer; transition: 0.2s; color: var(--neon-blue); }
+        .action-icons i:hover { transform: scale(1.3); color: #fff; }
+    </style>
+</head>
+<body>
+
+<div id="auth-page" class="auth-screen">
+    <div class="auth-container">
+        <div id="signup-area">
+            <h2 style="color: var(--neon-blue)">تسجيل حساب طالب</h2>
+            <input type="text" id="reg-name" placeholder="الاسم الكامل">
+            <div style="display: flex; gap: 10px;">
+                <select id="reg-grade"><option value="">الصف الدراسي</option></select>
+                <select id="reg-city"><option value="">المحافظة</option></select>
+            </div>
+            <input type="tel" id="reg-phone" placeholder="رقم الموبايل">
+            <input type="email" id="reg-email" placeholder="البريد الإلكتروني">
+            <input type="password" id="reg-pass" placeholder="كلمة السر">
+            <input type="text" id="reg-access-code" placeholder="كود الاشتراك" style="border: 1px solid var(--neon-gold);">
+            
+            <button class="btn-action" onclick="handleRegister()">إنشاء الحساب وتفعيل الكود</button>
+            <p onclick="showLoginSection()" style="cursor:pointer; color:#94a3b8; margin-top:15px">لديك حساب؟ سجل دخولك</p>
+        </div>
+
+        <div id="login-area" class="hidden">
+            <h2 style="color: var(--neon-gold)">تسجيل الدخول</h2>
+            <input type="email" id="log-email" placeholder="البريد الإلكتروني">
+            <input type="password" id="log-pass" placeholder="كلمة المرور">
+            <button class="btn-action" style="background: var(--neon-gold)" onclick="handleLogin()">دخول المنصة</button>
+            <p onclick="showSignupSection()" style="cursor:pointer; color:#94a3b8; margin-top:15px">طالب جديد؟ اشترك الآن</p>
+        </div>
+    </div>
+</div>
+
+<div id="main-platform" class="hidden">
+    <header class="main-header">
+        <h1 id="welcome-msg" style="margin:0">منصة وليد الغريب</h1>
+    </header>
+
+    <div class="platform-layout">
+        <aside class="sidebar" id="sidebar-content"></aside>
+        
+        <main class="content-area">
+            <div id="view-content" class="hidden">
+                <h2 id="sec-title" style="color: var(--neon-blue)">الدروس</h2>
+                <div id="grid-display" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px;"></div>
+            </div>
+
+            <div id="view-admin-add" class="hidden">
+                <div style="max-width: 600px; background: var(--card-dark); padding: 30px; border-radius: 15px; border: 1px solid var(--neon-gold);">
+                    <h3 style="color: var(--neon-gold)"><i class="fas fa-file-upload"></i> إضافة محتوى جديد</h3>
+                    <select id="adm-type">
+                        <option value="video">فيديو شرح (YouTube)</option>
+                        <option value="file">مذكرة تعليمية (PDF)</option>
+                    </select>
+                    <input type="text" id="adm-title" placeholder="عنوان الدرس">
+                    <input type="text" id="adm-link" placeholder="رابط المحتوى">
+                    <button class="btn-action" onclick="adminAddContent()">نشر الآن</button>
+                </div>
+            </div>
+
+            <div id="view-admin-codes" class="hidden">
+                <div style="max-width: 600px; background: var(--card-dark); padding: 30px; border-radius: 15px; border: 1px solid var(--neon-gold);">
+                    <h3 style="color: var(--neon-gold)"><i class="fas fa-key"></i> توليد الأكواد</h3>
+                    <select id="code-duration">
+                        <option value="7">أسبوع (7 أيام)</option>
+                        <option value="30">شهر (30 يوم)</option>
+                        <option value="365">سنة كاملة</option>
+                    </select>
+                    <button class="btn-action" style="background: var(--neon-gold)" onclick="generateNewCode()">توليد كود جديد</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr><th>الكود</th><th>المدة</th><th>الحالة</th><th>التحكم</th></tr>
+                        </thead>
+                        <tbody id="codes-list-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-admin-users" class="hidden">
+                <h3>سجل بيانات الطلاب</h3>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr><th>الاسم</th><th>الصف</th><th>البريد</th><th>انتهاء الاشتراك</th></tr>
+                        </thead>
+                        <tbody id="users-list-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCndajVyrIw4B93ogSK09at17P0aYin5y8",
+        authDomain: "waledplatform.firebaseapp.com",
+        projectId: "waledplatform",
+        storageBucket: "waledplatform.firebasestorage.app",
+        messagingSenderId: "645030398614",
+        appId: "645030398614:web:2d8d70842ecd15190290b7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const FIXED_ADMIN = { email: "admin@walid.com", pass: "admin123" };
+    const cities = ["القاهرة", "الإسكندرية", "الجيزة", "الدقهلية", "الشرقية", "المنوفية"];
+    const grades = ["1 إعدادي", "2 إعدادي", "3 إعدادي", "1 ثانوي", "2 ثانوي", "3 ثانوي"];
+
+    let users = JSON.parse(localStorage.getItem('walid_users')) || [];
+    let accessCodes = JSON.parse(localStorage.getItem('walid_codes')) || [];
+
+    // تهيئة القوائم المنسدلة
+    window.onload = () => {
+        const gradeSel = document.getElementById('reg-grade');
+        const citySel = document.getElementById('reg-city');
+        if(gradeSel) grades.forEach(g => gradeSel.innerHTML += `<option value="${g}">${g}</option>`);
+        if(citySel) cities.forEach(c => citySel.innerHTML += `<option value="${c}">${c}</option>`);
+    };
+
+    // إدارة واجهة الدخول
+    window.showLoginSection = () => {
+        document.getElementById('signup-area').classList.add('hidden');
+        document.getElementById('login-area').classList.remove('hidden');
+    };
+    window.showSignupSection = () => {
+        document.getElementById('signup-area').classList.remove('hidden');
+        document.getElementById('login-area').classList.add('hidden');
+    };
+
+    // دالة حساب تاريخ الانتهاء
+    function getExpiryDate(days) {
+        let d = new Date();
+        d.setDate(d.getDate() + parseInt(days));
+        return d.toLocaleDateString('ar-EG');
+    }
+
+    // نسخ الكود
+    window.copyToClipboard = (text) => {
+        navigator.clipboard.writeText(text);
+        alert("تم نسخ الكود: " + text);
+    };
+
+    // مشاركة الكود
+    window.shareCode = (platform, code, days) => {
+        const text = `كود تفعيل منصة وليد الغريب: ${code} (صلاحية ${days} يوم)`;
+        if(platform === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
+    };
+
+    // إضافة محتوى من الإدارة
+    window.adminAddContent = async () => {
+        const type = document.getElementById('adm-type').value;
+        const title = document.getElementById('adm-title').value;
+        const link = document.getElementById('adm-link').value;
+        if(!title || !link) return alert("يرجى ملء البيانات");
+        
+        await addDoc(collection(db, "contents"), { type, title, link, createdAt: Date.now() });
+        alert("تم النشر!");
+        window.switchTab(type);
+    };
+
+    // عرض المكتبة (فيديو/ملفات)
+    window.renderLibrary = async (type) => {
+        const grid = document.getElementById('grid-display');
+        grid.innerHTML = 'جاري التحميل...';
+        const querySnapshot = await getDocs(collection(db, "contents"));
+        grid.innerHTML = '';
+        querySnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if(data.type === type) {
+                grid.innerHTML += `
+                    <div class="content-card">
+                        <i class="fas ${data.type==='video'?'fa-play-circle':'fa-file-pdf'}"></i>
+                        <h4>${data.title}</h4>
+                        <a href="${data.link}" target="_blank" class="btn-action" style="text-decoration:none; display:block; text-align:center;">فتح</a>
+                        ${sessionStorage.getItem('role')==='admin' ? `<span class="delete-btn" onclick="deleteRemoteContent('${docSnap.id}', '${type}')">حذف نهائي</span>` : ''}
+                    </div>`;
+            }
+        });
+    };
+
+    window.deleteRemoteContent = async (id, type) => {
+        if(confirm("حذف؟")) {
+            await deleteDoc(doc(db, "contents", id));
+            window.renderLibrary(type);
+        }
+    };
+
+    // إدارة الأكواد
+    window.generateNewCode = () => {
+        const duration = document.getElementById('code-duration').value;
+        const randomCode = "WG-" + Math.random().toString(36).substr(2, 8).toUpperCase();
+        accessCodes.push({ code: randomCode, days: duration, isUsed: false, createdAt: new Date().toLocaleDateString('ar-EG') });
+        localStorage.setItem('walid_codes', JSON.stringify(accessCodes));
+        window.renderCodesTable();
+    };
+
+    window.renderCodesTable = () => {
+        const body = document.getElementById('codes-list-body');
+        body.innerHTML = accessCodes.map((c, i) => `
+            <tr>
+                <td><span class="code-display">${c.code}</span></td>
+                <td>${c.days} يوم</td>
+                <td style="color:${c.isUsed?'red':'green'}">${c.isUsed?'مستخدم':'صالح'}</td>
+                <td>
+                    <div class="action-icons">
+                        <i class="fas fa-copy" onclick="copyToClipboard('${c.code}')"></i>
+                        <i class="fab fa-whatsapp" onclick="shareCode('wa','${c.code}','${c.days}')"></i>
+                    </div>
+                </td>
+            </tr>`).reverse().join('');
+    };
+
+    // تسجيل طالب جديد
+    window.handleRegister = () => {
+        const codeInput = document.getElementById('reg-access-code').value.trim();
+        const codeIndex = accessCodes.findIndex(c => c.code === codeInput && !c.isUsed);
+        
+        if(codeIndex === -1) return alert("كود غير صحيح!");
+        
+        const user = {
+            name: document.getElementById('reg-name').value,
+            email: document.getElementById('reg-email').value,
+            pass: document.getElementById('reg-pass').value,
+            grade: document.getElementById('reg-grade').value,
+            expiry: getExpiryDate(accessCodes[codeIndex].days)
+        };
+
+        accessCodes[codeIndex].isUsed = true;
+        users.push(user);
+        localStorage.setItem('walid_users', JSON.stringify(users));
+        localStorage.setItem('walid_codes', JSON.stringify(accessCodes));
+        alert("تم التسجيل بنجاح!");
+        window.showLoginSection();
+    };
+
+    // تسجيل الدخول
+    window.handleLogin = () => {
+        const email = document.getElementById('log-email').value;
+        const pass = document.getElementById('log-pass').value;
+
+        if(email === FIXED_ADMIN.email && pass === FIXED_ADMIN.pass) {
+            window.loadPlatform('admin', 'مستر وليد');
+        } else {
+            const user = users.find(u => u.email === email && u.pass === pass);
+            if(user) window.loadPlatform('user', user.name);
+            else alert("خطأ في البيانات");
+        }
+    };
+
+    window.loadPlatform = (role, name) => {
+        sessionStorage.setItem('role', role);
+        document.getElementById('auth-page').classList.add('hidden');
+        document.getElementById('main-platform').classList.remove('hidden');
+        document.getElementById('welcome-msg').innerText = `أهلاً ${name}`;
+        
+        const sb = document.getElementById('sidebar-content');
+        if(role === 'admin') {
+            sb.innerHTML = `
+                <button class="nav-button" id="btn-admin_add" onclick="switchTab('admin_add')"><i class="fas fa-plus"></i> إضافة محتوى</button>
+                <button class="nav-button" id="btn-admin_codes" onclick="switchTab('admin_codes')"><i class="fas fa-key"></i> الأكواد</button>
+                <button class="nav-button" id="btn-admin_users" onclick="switchTab('admin_users')"><i class="fas fa-users"></i> الطلاب</button>
+                <hr>
+                <button class="nav-button" id="btn-video" onclick="switchTab('video')"><i class="fas fa-video"></i> الفيديوهات</button>
+                <button class="nav-button" id="btn-file" onclick="switchTab('file')"><i class="fas fa-file"></i> الملفات</button>`;
+        } else {
+            sb.innerHTML = `
+                <button class="nav-button" id="btn-video" onclick="switchTab('video')"><i class="fas fa-video"></i> فيديوهات الشرح</button>
+                <button class="nav-button" id="btn-file" onclick="switchTab('file')"><i class="fas fa-book"></i> مذكراتي</button>`;
+        }
+        sb.innerHTML += `<button class="nav-button" onclick="logout()" style="color:var(--neon-red)"><i class="fas fa-sign-out-alt"></i> خروج</button>`;
+        window.switchTab(role === 'admin' ? 'admin_add' : 'video');
+    };
+
+    window.switchTab = (tab) => {
+        document.querySelectorAll('.nav-button').forEach(b => b.classList.remove('active'));
+        if(document.getElementById('btn-'+tab)) document.getElementById('btn-'+tab).classList.add('active');
+
+        document.getElementById('view-content').classList.add('hidden');
+        document.getElementById('view-admin-add').classList.add('hidden');
+        document.getElementById('view-admin-codes').classList.add('hidden');
+        document.getElementById('view-admin-users').classList.add('hidden');
+
+        if(tab === 'admin_add') document.getElementById('view-admin-add').classList.remove('hidden');
+        else if(tab === 'admin_codes') { document.getElementById('view-admin-codes').classList.remove('hidden'); window.renderCodesTable(); }
+        else if(tab === 'admin_users') { document.getElementById('view-admin-users').classList.remove('hidden'); window.renderUsersTable(); }
+        else {
+            document.getElementById('view-content').classList.remove('hidden');
+            document.getElementById('sec-title').innerText = tab === 'video' ? "الفيديوهات" : "المذكرات";
+            window.renderLibrary(tab);
+        }
+    };
+
+    window.renderUsersTable = () => {
+        const body = document.getElementById('users-list-body');
+        body.innerHTML = users.map(u => `<tr><td>${u.name}</td><td>${u.grade}</td><td>${u.email}</td><td>${u.expiry}</td></tr>`).join('');
+    };
+
+    window.logout = () => { sessionStorage.clear(); location.reload(); };
+</script>
+</body>
+</html>
